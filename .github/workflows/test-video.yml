@@ -2,7 +2,7 @@ name: Test video renderer
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -18,3 +18,7 @@ jobs:
           name: test-video
           path: output/beyond-belief-test.mp4
           retention-days: 1
+      - name: Publish test MP4 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "test-video-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/beyond-belief-test.mp4 --title "Beyond Belief test video" --notes "Prototype media transfer test; not a TikTok publication." --prerelease
