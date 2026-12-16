@@ -1,0 +1,31 @@
+name: Full-screen documentary V4
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Install offline voice and graphics tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install piper-tts pillow
+          curl -fL --retry 2 https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx -o voice.onnx
+          curl -fL --retry 2 https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx.json -o voice.onnx.json
+      - name: Render documentary prototype
+        run: |
+          export PATH="$PWD/.venv/bin:$PATH"
+          python generate_v4.py
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -s output/image-credits.txt ]; then
+            echo 'No licensed photographs retrieved; schematic illustrations used.' > output/image-credits.txt
+          fi
+          cat output/image-credits.txt
+          gh release create "fullscreen-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/beyond-belief-v4.mp4 output/image-credits.txt --title "Documentary prototype V4" --notes "Unreviewed preview; not for TikTok publication." --prerelease
