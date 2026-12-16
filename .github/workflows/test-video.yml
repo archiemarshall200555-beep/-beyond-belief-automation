@@ -1,0 +1,20 @@
+name: Test video renderer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install free rendering tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak fonts-dejavu-core
+      - name: Render prototype
+        run: python3 generate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-video
+          path: output/beyond-belief-test.mp4
+          retention-days: 1
