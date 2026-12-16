@@ -24,5 +24,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          touch output/image-credits.txt
+          if [ ! -s output/image-credits.txt ]; then
+            echo 'No licensed photographs retrieved; schematic illustrations used.' > output/image-credits.txt
+          fi
+          cat output/image-credits.txt
           gh release create "photo-documentary-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/beyond-belief-v3.mp4 output/image-credits.txt --title "Documentary prototype V3" --notes "Unreviewed preview; not for TikTok publication." --prerelease
