@@ -1,0 +1,26 @@
+name: Documentary video test
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Install offline voice and graphics tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install piper-tts pillow
+          curl -fL --retry 2 https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx -o voice.onnx
+          curl -fL --retry 2 https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alba/medium/en_GB-alba-medium.onnx.json -o voice.onnx.json
+      - name: Render documentary prototype
+        run: |
+          export PATH="$PWD/.venv/bin:$PATH"
+          python generate_v2.py
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "documentary-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/beyond-belief-v2.mp4 --title "Documentary prototype V2" --notes "Unreviewed preview; not for TikTok publication." --prerelease
