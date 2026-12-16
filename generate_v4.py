@@ -3,7 +3,7 @@ from PIL import Image, ImageOps, ImageDraw, ImageFont
 from commons_media import get_photo
 O=pathlib.Path("output"); O.mkdir(exist_ok=True)
 def run(*a): sp.run(a,check=True)
-lines=["Imagine living on an island where there isn't even an airport.","This is Tristan da Cunha, a tiny community in the middle of the South Atlantic.","In nineteen sixty-one, a volcanic eruption forced the islanders to leave their homes and travel to Britain.","But despite the comforts of modern life, most of them chose to go back.","Would you give up life on the mainland to live somewhere like this?"]
+lines=["Imagine living somewhere so remote that your only way home is by sea.","This is Tristan da Cunha, a tiny community in the middle of the South Atlantic.","In nineteen sixty-one, a volcanic eruption forced the islanders to leave their homes and travel to Britain.","But despite the comforts of modern life, most of them chose to go back.","Would you give up life on the mainland to live somewhere like this?"]
 wav=O/"narration.wav"
 sp.run(["piper","--model","voice.onnx","--output_file",str(wav)],input=" ".join(lines),text=True,check=True)
 with wave.open(str(wav)) as w: duration=w.getnframes()/w.getframerate()
@@ -13,11 +13,20 @@ clips=[]; elapsed=0; captions=[]
 def ts(t):
     m=round(t*1000); return f"{m//3600000:02}:{m//60000%60:02}:{m//1000%60:02},{m%1000:03}"
 for i,line in enumerate(lines):
-    photo=get_photo(i)
+    photo=get_photo([1,0,2,3,4][i])
     if photo is None: raise RuntimeError("No usable image for scene "+str(i+1))
     im=ImageOps.fit(photo,(1080,1920),method=Image.Resampling.LANCZOS)
     d=ImageDraw.Draw(im)
     d.text((65,110),"BEYOND BELIEF",font=ImageFont.truetype(font,38),fill="white",stroke_width=2,stroke_fill="black")
+    if i==0:
+        overlay=Image.new("RGBA",im.size,(0,0,0,0))
+        od=ImageDraw.Draw(overlay)
+        od.rectangle((0,490,1080,1080),fill=(0,0,0,145))
+        im=Image.alpha_composite(im.convert("RGBA"),overlay).convert("RGB")
+        d=ImageDraw.Draw(im)
+        for j,t in enumerate(["THE WORLD'S","MOST REMOTE","INHABITED ISLAND"]):
+            d.text((540,570+j*110),t,font=ImageFont.truetype(font,82 if j<2 else 70),fill="white",anchor="mt",stroke_width=2,stroke_fill="black")
+        d.text((540,950),"NO AIRPORT. NO EASY WAY HOME.",font=ImageFont.truetype(font,43),fill="#f5ce69",anchor="mt",stroke_width=1,stroke_fill="black")
     bg=O/f"full{i}.png"; im.save(bg)
     tokens=line.split(); n=len(tokens); dur=duration*n/total
     frames=max(1,round((elapsed+dur)*30)-round(elapsed*30))
