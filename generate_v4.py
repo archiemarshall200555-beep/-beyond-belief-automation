@@ -41,7 +41,9 @@ sp.run(["piper","--model","voice.onnx","--output_file",str(wav)],input=" ".join(
 with wave.open(str(wav)) as w: duration=w.getnframes()/w.getframerate()
 from faster_whisper import WhisperModel
 model=WhisperModel("base.en",device="cpu",compute_type="int8")
-segments,_=model.transcribe(str(wav),language="en",word_timestamps=True,beam_size=5,initial_prompt=" ".join(lines))
+import numpy as np
+pcm=sp.check_output(["ffmpeg","-v","error","-i",str(wav),"-ac","1","-ar","16000","-f","f32le","-"])
+segments,_=model.transcribe(np.frombuffer(pcm,dtype=np.float32).copy(),language="en",word_timestamps=True,beam_size=5,initial_prompt=" ".join(lines))
 heard=[w for s in segments for w in s.words]
 if not heard: raise RuntimeError("No speech timestamps")
 import re
