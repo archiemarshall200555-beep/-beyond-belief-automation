@@ -1,6 +1,11 @@
 name: Full-screen documentary V4
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'generate_v4.py'
+      - 'commons_media.py'
 permissions:
   contents: write
 jobs:
