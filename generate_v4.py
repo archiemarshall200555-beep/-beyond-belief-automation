@@ -4,12 +4,13 @@ import urllib.request, urllib.parse, json, io
 photos=[]
 def get_photo(i):
     if not photos:
-        q={"action":"query","format":"json","generator":"search","gsrsearch":"1904 Olympic marathon filetype:bitmap","gsrnamespace":6,"gsrlimit":40,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400}
+        q={"action":"query","format":"json","generator":"search","gsrsearch":"1904 marathon","gsrnamespace":6,"gsrlimit":50,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400}
         data=json.loads(fetch("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(q)))
         for p in data.get("query",{}).get("pages",{}).values():
             a=p.get("imageinfo",[{}])[0]; m=a.get("extmetadata",{})
             lic=m.get("LicenseShortName",{}).get("value","")
-            if lic in ("Public domain","CC0","CC0 1.0") and not m.get("Restrictions",{}).get("value","").strip(): photos.append((a.get("thumburl",a.get("url")),a.get("descriptionurl"),lic))
+            if (lic in ("Public domain","CC0","CC0 1.0") or m.get("License",{}).get("value","") in ("pd","cc-zero")) and not m.get("Restrictions",{}).get("value","").strip(): photos.append((a.get("thumburl",a.get("url")),a.get("descriptionurl"),lic))
+        print("Licensed photographs found:",len(photos),flush=True)
         if len(photos)<3: raise RuntimeError("Insufficient licensed imagery")
     url,source,lic=photos[i%len(photos)]
     with (O/"image-credits.txt").open("a") as f: f.write(f"{source} | {lic}\n")
