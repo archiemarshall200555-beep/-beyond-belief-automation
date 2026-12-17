@@ -34,8 +34,28 @@ O=pathlib.Path("output"); O.mkdir(exist_ok=True)
 def run(*a): sp.run(a,check=True)
 lines=["An Olympic marathon was so bizarre that one runner rode in a car and the eventual winner was given rat poison.","At the nineteen oh four Olympics in Saint Louis, runners faced intense heat, dusty roads and very little water.","Fred Lorz stopped running and rode in a car for part of the course. When the car broke down, he ran back into the stadium.","He crossed the finish line first, but his shortcut was discovered and he was disqualified.","The actual winner, Thomas Hicks, struggled badly. His trainers gave him strychnine, a dangerous poison, and brandy. He eventually crossed the finish line with their assistance.","Another competitor, Felix Carvajal, travelled from Cuba to compete. Despite stopping along the way, he finished fourth.","Would you have made it to the finish of this extraordinary Olympic race?"]
 wav=O/"narration.wav"
-sp.run(["piper","--model","voice.onnx","--output_file",str(wav)],input=" ".join(lines),text=True,check=True)
-with wave.open(str(wav)) as w: duration=w.getnframes()/w.getframerate()
+# Measure each spoken phrase rather than estimating timings by word count.
+scene_cues=[]
+audio=[]
+params=None
+for i,line in enumerate(lines):
+    words=line.split()
+    cues=[]
+    for j in range(0,len(words),5):
+        phrase=" ".join(words[j:j+5])
+        part=O/f"speech-{i}-{j}.wav"
+        sp.run(["piper","--model","voice.onnx","--output_file",str(part)],input=phrase,text=True,check=True)
+        with wave.open(str(part)) as w:
+            if params is None: params=w.getparams()
+            data=w.readframes(w.getnframes())
+            seconds=w.getnframes()/w.getframerate()
+        audio.append(data)
+        cues.append((phrase,seconds))
+    scene_cues.append(cues)
+with wave.open(str(wav),"wb") as w:
+    w.setparams(params)
+    for data in audio: w.writeframes(data)
+duration=sum(t for cues in scene_cues for _,t in cues)
 font="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 total=sum(len(x.split()) for x in lines)
 clips=[]; elapsed=0; captions=[]
@@ -57,14 +77,16 @@ for i,line in enumerate(lines):
             d.text((540,570+j*110),t,font=ImageFont.truetype(font,82 if j<2 else 70),fill="white",anchor="mt",stroke_width=2,stroke_fill="black")
         d.text((540,950),"A CAR. POISON. AN OLYMPIC MEDAL.",font=ImageFont.truetype(font,43),fill="#f5ce69",anchor="mt",stroke_width=1,stroke_fill="black")
     bg=O/f"full{i}.png"; im.save(bg)
-    tokens=line.split(); n=len(tokens); dur=duration*n/total
+    tokens=line.split(); n=len(tokens); dur=sum(t for _,t in scene_cues[i])
     frames=max(1,round((elapsed+dur)*30)-round(elapsed*30))
     clip=O/f"full{i}.mp4"
     run("ffmpeg","-y","-i",str(bg),"-vf",f"scale=2160:3840,zoompan=z='1.015+0.00035*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={frames}:s=1080x1920:fps=30","-frames:v",str(frames),"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p",str(clip))
     clips.append(clip.name)
-    for j in range(0,n,4):
-        captions.append(f"{len(captions)+1}\n{ts(elapsed+dur*j/n)} --> {ts(elapsed+dur*min(j+4,n)/n)}\n{' '.join(tokens[j:j+4])}")
+    cursor=elapsed
+    for phrase,seconds in scene_cues[i]:
+        captions.append(f"{len(captions)+1}\n{ts(cursor)} --> {ts(cursor+seconds)}\n{phrase}")
+        cursor+=seconds
     elapsed+=dur
 (O/"concat.txt").write_text("\n".join("file '"+x+"'" for x in clips))
 (O/"captions.srt").write_text("\n\n".join(captions)+"\n")
-run("ffmpeg","-y","-f","concat","-safe","0","-i",str(O/"concat.txt"),"-i",str(wav),"-vf","subtitles=output/captions.srt:force_style='FontName=DejaVu Sans,FontSize=17,Bold=1,Outline=3,Shadow=1,MarginV=100,Alignment=2'","-af","highpass=f=65,acompressor=threshold=0.1:ratio=2,alimiter=limit=0.9","-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-movflags","+faststart","-shortest",str(O/"beyond-belief-v4.mp4"))
+run("ffmpeg","-y","-f","concat","-safe","0","-i",str(O/"concat.txt"),"-i",str(wav),"-vf","subtitles=output/captions.srt:force_style='FontName=DejaVu Sans,FontSize=17,Bold=1,Outline=3,Shadow=1,MarginV=100,Alignment=2'","-af","volume=0.8,highpass=f=65,acompressor=threshold=0.1:ratio=2,alimiter=limit=0.9","-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-movflags","+faststart","-shortest",str(O/"beyond-belief-v4.mp4"))
