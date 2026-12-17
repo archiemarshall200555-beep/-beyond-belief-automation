@@ -34,28 +34,42 @@ O=pathlib.Path("output"); O.mkdir(exist_ok=True)
 def run(*a): sp.run(a,check=True)
 lines=["An Olympic marathon was so bizarre that one runner rode in a car and the eventual winner was given rat poison.","At the nineteen oh four Olympics in Saint Louis, runners faced intense heat, dusty roads and very little water.","Fred Lorz stopped running and rode in a car for part of the course. When the car broke down, he ran back into the stadium.","He crossed the finish line first, but his shortcut was discovered and he was disqualified.","The actual winner, Thomas Hicks, struggled badly. His trainers gave him strychnine, a dangerous poison, and brandy. He eventually crossed the finish line with their assistance.","Another competitor, Felix Carvajal, travelled from Cuba to compete. Despite stopping along the way, he finished fourth.","Would you have made it to the finish of this extraordinary Olympic race?"]
 wav=O/"narration.wav"
-# Measure each spoken phrase rather than estimating timings by word count.
-scene_cues=[]
-audio=[]
-params=None
-for i,line in enumerate(lines):
-    words=line.split()
-    cues=[]
+# Continuous narration; align captions against the actual recorded speech.
+import sys, difflib
+run(sys.executable,"-m","pip","install","faster-whisper")
+sp.run(["piper","--model","voice.onnx","--output_file",str(wav)],input=" ".join(lines),text=True,check=True)
+with wave.open(str(wav)) as w: duration=w.getnframes()/w.getframerate()
+from faster_whisper import WhisperModel
+model=WhisperModel("base.en",device="cpu",compute_type="int8")
+segments,_=model.transcribe(str(wav),language="en",word_timestamps=True,beam_size=5,initial_prompt=" ".join(lines))
+heard=[w for s in segments for w in s.words]
+if not heard: raise RuntimeError("No speech timestamps")
+import re
+norm=lambda s: re.sub(r"[^a-z0-9]","",s.lower())
+expected=" ".join(lines).split()
+matcher=difflib.SequenceMatcher(None,[norm(w) for w in expected],[norm(w.word) for w in heard],autojunk=False)
+anchors={0:0.0,len(expected):duration}
+for tag,a,b,c,d in matcher.get_opcodes():
+    if tag=="equal":
+        for k in range(b-a): anchors[a+k]=heard[c+k].start
+    elif b>a and d>c:
+        anchors[a]=heard[c].start
+        anchors[b]=heard[d-1].end
+if matcher.ratio()<0.65: raise RuntimeError("Speech alignment confidence too low")
+keys=sorted(anchors)
+times=[]
+for i in range(len(expected)+1):
+    lo=max(k for k in keys if k<=i); hi=min(k for k in keys if k>=i)
+    t=anchors[lo] if lo==hi else anchors[lo]+(anchors[hi]-anchors[lo])*(i-lo)/(hi-lo)
+    times.append(max(times[-1] if times else 0,min(duration,t)))
+times[0]=0; times[-1]=duration
+scene_cues=[]; offset=0
+for line in lines:
+    words=line.split(); cues=[]
     for j in range(0,len(words),5):
-        phrase=" ".join(words[j:j+5])
-        part=O/f"speech-{i}-{j}.wav"
-        sp.run(["piper","--model","voice.onnx","--output_file",str(part)],input=phrase,text=True,check=True)
-        with wave.open(str(part)) as w:
-            if params is None: params=w.getparams()
-            data=w.readframes(w.getnframes())
-            seconds=w.getnframes()/w.getframerate()
-        audio.append(data)
-        cues.append((phrase,seconds))
-    scene_cues.append(cues)
-with wave.open(str(wav),"wb") as w:
-    w.setparams(params)
-    for data in audio: w.writeframes(data)
-duration=sum(t for cues in scene_cues for _,t in cues)
+        end=min(j+5,len(words))
+        cues.append((" ".join(words[j:end]),times[offset+end]-times[offset+j]))
+    scene_cues.append(cues); offset+=len(words)
 font="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 total=sum(len(x.split()) for x in lines)
 clips=[]; elapsed=0; captions=[]
