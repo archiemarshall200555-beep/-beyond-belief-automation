@@ -15,7 +15,22 @@ def get_photo(i):
     with (O/"image-credits.txt").open("a") as f: f.write(f"{source} | {lic}\n")
     return Image.open(io.BytesIO(fetch(url))).convert("RGB")
 def fetch(url):
-    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"BeyondBelief/1.0 historical documentary"}),timeout=30) as f: return f.read(15000000)
+    import time, hashlib, urllib.error
+    cache=pathlib.Path("output/cache"); cache.mkdir(parents=True,exist_ok=True)
+    target=cache/hashlib.sha256(url.encode()).hexdigest()
+    if target.exists(): return target.read_bytes()
+    for attempt in range(5):
+        time.sleep(5)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"BeyondBelief/1.0 historical documentary (https://github.com/archiemarshall200555-beep/-beyond-belief-automation)"}),timeout=30) as f: data=f.read(15000000)
+            target.write_bytes(data)
+            return data
+        except urllib.error.HTTPError as e:
+            if e.code not in (429,503) or attempt==4: raise
+            retry=e.headers.get("Retry-After","")
+            delay=max(30*2**attempt,int(retry) if retry.isdigit() else 0)
+            print("Rate limited; waiting",delay,"seconds",flush=True)
+            time.sleep(delay)
 
 O=pathlib.Path("output"); O.mkdir(exist_ok=True)
 def run(*a): sp.run(a,check=True)
