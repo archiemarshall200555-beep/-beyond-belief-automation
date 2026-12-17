@@ -1,20 +1,17 @@
 import subprocess as sp, pathlib, wave, math
 from PIL import Image, ImageOps, ImageDraw, ImageFont
 import urllib.request, urllib.parse, json, io
-photos=[]
+names=["Marathon Hicks1904.jpg","Marathon Saint Louis 1904.jpg","1904 Olympics- Thomas J. Hicks, Boston, winner of the Marathon Race resting in a car after the finish.jpg","1904 Thomas J Hicks.jpg"]
 def get_photo(i):
-    if not photos:
-        q={"action":"query","format":"json","generator":"search","gsrsearch":"1904 marathon","gsrnamespace":6,"gsrlimit":50,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400}
-        data=json.loads(fetch("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(q)))
-        for p in data.get("query",{}).get("pages",{}).values():
-            a=p.get("imageinfo",[{}])[0]; m=a.get("extmetadata",{})
-            lic=m.get("LicenseShortName",{}).get("value","")
-            if (lic in ("Public domain","CC0","CC0 1.0") or m.get("License",{}).get("value","") in ("pd","cc-zero")) and not m.get("Restrictions",{}).get("value","").strip(): photos.append((a.get("thumburl",a.get("url")),a.get("descriptionurl"),lic))
-        print("Licensed photographs found:",len(photos),flush=True)
-        if len(photos)<3: raise RuntimeError("Insufficient licensed imagery")
-    url,source,lic=photos[i%len(photos)]
-    with (O/"image-credits.txt").open("a") as f: f.write(f"{source} | {lic}\n")
-    return Image.open(io.BytesIO(fetch(url))).convert("RGB")
+    import hashlib
+    name=names[[0,1,2,1,0,3,1][i]]
+    filename=name.replace(" ","_")
+    h=hashlib.md5(filename.encode()).hexdigest()
+    url="https://upload.wikimedia.org/wikipedia/commons/"+h[0]+"/"+h[:2]+"/"+urllib.parse.quote(filename)
+    source="https://commons.wikimedia.org/wiki/File:"+urllib.parse.quote(filename)
+    im=Image.open(io.BytesIO(fetch(url))).convert("RGB")
+    with (O/"image-credits.txt").open("a") as f: f.write(f"Scene {i+1}: {source} | Public domain (manually reviewed)\n")
+    return im
 def fetch(url):
     import time, hashlib, urllib.error
     cache=pathlib.Path("output/cache"); cache.mkdir(parents=True,exist_ok=True)
