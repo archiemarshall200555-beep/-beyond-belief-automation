@@ -1,9 +1,25 @@
 import subprocess as sp, pathlib, wave, math
 from PIL import Image, ImageOps, ImageDraw, ImageFont
-from commons_media import get_photo
+import urllib.request, urllib.parse, json, io
+photos=[]
+def get_photo(i):
+    if not photos:
+        q={"action":"query","format":"json","generator":"search","gsrsearch":"1904 Olympic marathon filetype:bitmap","gsrnamespace":6,"gsrlimit":40,"prop":"imageinfo","iiprop":"url|extmetadata","iiurlwidth":1400}
+        data=json.loads(fetch("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(q)))
+        for p in data.get("query",{}).get("pages",{}).values():
+            a=p.get("imageinfo",[{}])[0]; m=a.get("extmetadata",{})
+            lic=m.get("LicenseShortName",{}).get("value","")
+            if lic in ("Public domain","CC0","CC0 1.0") and not m.get("Restrictions",{}).get("value","").strip(): photos.append((a.get("thumburl",a.get("url")),a.get("descriptionurl"),lic))
+        if len(photos)<3: raise RuntimeError("Insufficient licensed imagery")
+    url,source,lic=photos[i%len(photos)]
+    with (O/"image-credits.txt").open("a") as f: f.write(f"{source} | {lic}\n")
+    return Image.open(io.BytesIO(fetch(url))).convert("RGB")
+def fetch(url):
+    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"BeyondBelief/1.0 historical documentary"}),timeout=30) as f: return f.read(15000000)
+
 O=pathlib.Path("output"); O.mkdir(exist_ok=True)
 def run(*a): sp.run(a,check=True)
-lines=["Imagine living somewhere so remote that your only way home is by sea.","This is Tristan da Cunha, a tiny community in the middle of the South Atlantic.","In nineteen sixty-one, a volcanic eruption forced the islanders to leave their homes and travel to Britain.","But despite the comforts of modern life, most of them chose to go back.","Would you give up life on the mainland to live somewhere like this?"]
+lines=["An Olympic marathon was so bizarre that one runner rode in a car and the eventual winner was given rat poison.","At the nineteen oh four Olympics in Saint Louis, runners faced intense heat, dusty roads and very little water.","Fred Lorz stopped running and rode in a car for part of the course. When the car broke down, he ran back into the stadium.","He crossed the finish line first, but his shortcut was discovered and he was disqualified.","The actual winner, Thomas Hicks, struggled badly. His trainers gave him strychnine, a dangerous poison, and brandy. He eventually crossed the finish line with their assistance.","Another competitor, Felix Carvajal, travelled from Cuba to compete. Despite stopping along the way, he finished fourth.","Would you have made it to the finish of this extraordinary Olympic race?"]
 wav=O/"narration.wav"
 sp.run(["piper","--model","voice.onnx","--output_file",str(wav)],input=" ".join(lines),text=True,check=True)
 with wave.open(str(wav)) as w: duration=w.getnframes()/w.getframerate()
@@ -13,7 +29,7 @@ clips=[]; elapsed=0; captions=[]
 def ts(t):
     m=round(t*1000); return f"{m//3600000:02}:{m//60000%60:02}:{m//1000%60:02},{m%1000:03}"
 for i,line in enumerate(lines):
-    photo=get_photo([1,0,2,3,4][i])
+    photo=get_photo(i)
     if photo is None: raise RuntimeError("No usable image for scene "+str(i+1))
     im=ImageOps.fit(photo,(1080,1920),method=Image.Resampling.LANCZOS)
     d=ImageDraw.Draw(im)
@@ -24,9 +40,9 @@ for i,line in enumerate(lines):
         od.rectangle((0,490,1080,1080),fill=(0,0,0,145))
         im=Image.alpha_composite(im.convert("RGBA"),overlay).convert("RGB")
         d=ImageDraw.Draw(im)
-        for j,t in enumerate(["THE WORLD'S","MOST REMOTE","INHABITED ISLAND"]):
+        for j,t in enumerate(["THE WILDEST","OLYMPIC","MARATHON"]):
             d.text((540,570+j*110),t,font=ImageFont.truetype(font,82 if j<2 else 70),fill="white",anchor="mt",stroke_width=2,stroke_fill="black")
-        d.text((540,950),"NO AIRPORT. NO EASY WAY HOME.",font=ImageFont.truetype(font,43),fill="#f5ce69",anchor="mt",stroke_width=1,stroke_fill="black")
+        d.text((540,950),"A CAR. POISON. AN OLYMPIC MEDAL.",font=ImageFont.truetype(font,43),fill="#f5ce69",anchor="mt",stroke_width=1,stroke_fill="black")
     bg=O/f"full{i}.png"; im.save(bg)
     tokens=line.split(); n=len(tokens); dur=duration*n/total
     frames=max(1,round((elapsed+dur)*30)-round(elapsed*30))
