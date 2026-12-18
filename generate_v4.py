@@ -1,16 +1,16 @@
 import subprocess as sp, pathlib, wave, math
 from PIL import Image, ImageOps, ImageDraw, ImageFont
 import urllib.request, urllib.parse, json, io
-names=["Marathon Hicks1904.jpg","Marathon Saint Louis 1904.jpg","1904 Olympics- Thomas J. Hicks, Boston, winner of the Marathon Race resting in a car after the finish.jpg","1904 Thomas J Hicks.jpg"]
+names=["Darvaza Gas Crater (42435083112).jpg","Darvaza Gas Crater.jpg"]
 def get_photo(i):
     import hashlib
-    name=names[[0,1,2,1,0,3,1][i]]
+    name=names[[0,1,0,0,1,1,0][i]]
     filename=name.replace(" ","_")
     h=hashlib.md5(filename.encode()).hexdigest()
     url="https://upload.wikimedia.org/wikipedia/commons/"+h[0]+"/"+h[:2]+"/"+urllib.parse.quote(filename)
     source="https://commons.wikimedia.org/wiki/File:"+urllib.parse.quote(filename)
     im=Image.open(io.BytesIO(fetch(url))).convert("RGB")
-    with (O/"image-credits.txt").open("a") as f: f.write(f"Scene {i+1}: {source} | Public domain (manually reviewed)\n")
+    with (O/"image-credits.txt").open("a") as f: f.write(f"Scene {i+1}: {source} | CC BY 2.0 https://creativecommons.org/licenses/by/2.0/ | {'John Pavelka' if name==names[0] else 'David Stanley'} | cropped and animated\n")
     return im
 def fetch(url):
     import time, hashlib, urllib.error
@@ -32,7 +32,7 @@ def fetch(url):
 
 O=pathlib.Path("output"); O.mkdir(exist_ok=True)
 def run(*a): sp.run(a,check=True)
-lines=["An Olympic marathon was so bizarre that one runner rode in a car and the eventual winner was given rat poison.","At the nineteen oh four Olympics in Saint Louis, runners faced intense heat, dusty roads and very little water.","Fred Lorz stopped running and rode in a car for part of the course. When the car broke down, he ran back into the stadium.","He crossed the finish line first, but his shortcut was discovered and he was disqualified.","The actual winner, Thomas Hicks, struggled badly. His trainers gave him strychnine, a dangerous poison, and brandy. He eventually crossed the finish line with their assistance.","Another competitor, Felix Carvajal, travelled from Cuba to compete. Despite stopping along the way, he finished fourth.","Would you have made it to the finish of this extraordinary Olympic race?"]
+lines=["Imagine standing at the edge of a giant pit of fire in the middle of a desert. This place is real, and it has been nicknamed the Door to Hell.","Deep in the Karakum Desert of Turkmenistan lies the Darvaza gas crater, where escaping natural gas has fed flames for decades.","A popular account says that Soviet drilling caused the ground to collapse, and the gas was deliberately ignited. But the exact date and circumstances remain uncertain.","Instead of a brief fire, the crater became a remarkable sight. Flames scattered across its floor illuminate the surrounding desert after dark.","These photographs show the crater in earlier years. The fire is not an underground volcano. Its fuel is natural gas escaping from beneath the surface.","The spectacle comes with an environmental cost. Natural gas contains methane, a powerful greenhouse gas, and authorities have sought ways to reduce the escaping gas.","The crater became an unlikely attraction in one of the world's least visited countries. Would you travel into the desert to see the Door to Hell?"]
 wav=O/"narration.wav"
 # Continuous narration; align captions against the actual recorded speech.
 import sys, difflib
@@ -89,9 +89,12 @@ for i,line in enumerate(lines):
         od.rectangle((0,490,1080,1080),fill=(0,0,0,145))
         im=Image.alpha_composite(im.convert("RGBA"),overlay).convert("RGB")
         d=ImageDraw.Draw(im)
-        for j,t in enumerate(["THE WILDEST","OLYMPIC","MARATHON"]):
+        for j,t in enumerate(["THE REAL","DOOR TO","HELL"]):
             d.text((540,570+j*110),t,font=ImageFont.truetype(font,82 if j<2 else 70),fill="white",anchor="mt",stroke_width=2,stroke_fill="black")
-        d.text((540,950),"A CAR. POISON. AN OLYMPIC MEDAL.",font=ImageFont.truetype(font,43),fill="#f5ce69",anchor="mt",stroke_width=1,stroke_fill="black")
+        d.text((540,950),"A DESERT PIT OF FIRE",font=ImageFont.truetype(font,43),fill="#f5ce69",anchor="mt",stroke_width=1,stroke_fill="black")
+    d=ImageDraw.Draw(im)
+    credit="John Pavelka" if [0,1,0,0,1,1,0][i]==0 else "David Stanley"
+    d.text((45,1650),credit+" / CC BY 2.0 / cropped",font=ImageFont.truetype(font,25),fill="white",stroke_width=2,stroke_fill="black")
     bg=O/f"full{i}.png"; im.save(bg)
     tokens=line.split(); n=len(tokens); dur=sum(t for _,t in scene_cues[i])
     frames=max(1,round((elapsed+dur)*30)-round(elapsed*30))
