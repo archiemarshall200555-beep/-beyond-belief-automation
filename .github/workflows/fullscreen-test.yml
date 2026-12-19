@@ -25,12 +25,16 @@ jobs:
         run: |
           export PATH="$PWD/.venv/bin:$PATH"
           python generate_v4.py
+      - name: Verify production QA report
+        run: |
+          test -s output/qa.json
+          python3 -c 'import json; q=json.load(open("output/qa.json")); assert q["technical_qa"] == "pass"; print(json.dumps(q,indent=2))'
       - name: Publish preview
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ ! -s output/image-credits.txt ]; then
-            echo 'No licensed photographs retrieved; schematic illustrations used.' > output/image-credits.txt
+            echo 'Missing credits' >&2; exit 1
           fi
           cat output/image-credits.txt
-          gh release create "fullscreen-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/beyond-belief-v4.mp4 output/image-credits.txt --title "Documentary prototype V4" --notes "Unreviewed preview; not for TikTok publication." --prerelease
+          gh release create "fullscreen-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" output/beyond-belief-v4.mp4 output/image-credits.txt output/qa.json output/captions.srt --title "Documentary prototype V4" --notes "Technical QA passed; editorial playback and scheduling verification still required." --prerelease
